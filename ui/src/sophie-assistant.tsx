@@ -6,7 +6,7 @@ import { blob } from "./pet-art";
 import { usePet } from "./use-pet";
 import { isSendKey } from "./send-key";
 import type { Todo } from "./todo-detail";
-import { conversationHistory, localToday, readSophieReply, type ConversationTurn, type SophieSuggestion } from "./sophie-state";
+import { CONVERSATION_KEY, conversationHistory, loadConversation, localToday, readSophieReply, saveConversation, type ConversationTurn, type SavedConversation, type SophieSuggestion } from "./sophie-state";
 import "./sophie.css";
 
 export type { SophieSuggestion } from "./sophie-state";
@@ -20,6 +20,11 @@ type Props = {
   onDrag?: () => void;
 };
 
+function readSaved(): SavedConversation {
+  try { return loadConversation(localStorage.getItem(CONVERSATION_KEY)); } catch { return { turns: [], context: [] }; }
+}
+const nextTurnId = (turns: ConversationTurn[]) => Math.max(-1, ...turns.map((turn) => turn.id)) + 1;
+
 function ActiveLayer({ onClose, children }: { onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayer(onClose, ref);
@@ -28,15 +33,16 @@ function ActiveLayer({ onClose, children }: { onClose: () => void; children: Rea
 
 export function SophieAssistant({ open = true, onClose, onOpenTodo, onReviewSuggestion, onExpand, onDrag }: Props) {
   const { looks } = usePet();
-  const [turns, setTurns] = useState<ConversationTurn[]>([]);
+  const [saved] = useState(readSaved);
+  const [turns, setTurns] = useState<ConversationTurn[]>(saved.turns);
   const [draft, setDraft] = useState("");
-  const [context, setContext] = useState<string[]>([]);
+  const [context, setContext] = useState<string[]>(saved.context);
   const [todos, setTodos] = useState<Todo[]>([]);
   const [sourceError, setSourceError] = useState("");
   const [actionError, setActionError] = useState("");
   const [actionPending, setActionPending] = useState(false);
   const [copied, setCopied] = useState<number | null>(null);
-  const nextId = useRef(0);
+  const nextId = useRef(nextTurnId(saved.turns));
   const active = useRef<AbortController | null>(null);
   const generation = useRef(0);
   const sourceRequest = useRef(0);
@@ -67,6 +73,19 @@ export function SophieAssistant({ open = true, onClose, onOpenTodo, onReviewSugg
     return () => { controller.abort(); window.removeEventListener("focus", focused); };
   }, [open]);
   useEffect(() => () => active.current?.abort(), []);
+  useEffect(() => {
+    try { localStorage.setItem(CONVERSATION_KEY, saveConversation({ turns, context })); } catch {}
+  }, [turns, context]);
+  useEffect(() => {
+    const synced = (event: StorageEvent) => {
+      if (event.key !== CONVERSATION_KEY || active.current) return;
+      const next = readSaved();
+      nextId.current = Math.max(nextId.current, nextTurnId(next.turns));
+      setTurns(next.turns); setContext(next.context);
+    };
+    addEventListener("storage", synced);
+    return () => removeEventListener("storage", synced);
+  }, []);
   useEffect(() => { if (open) log.current?.scrollTo({ top: log.current.scrollHeight }); }, [turns, open]);
 
   async function send() {

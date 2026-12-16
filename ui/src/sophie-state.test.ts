@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { conversationHistory, localToday, readSophieReply, type ConversationTurn } from "./sophie-state.ts";
+import { conversationHistory, loadConversation, localToday, readSophieReply, saveConversation, type ConversationTurn } from "./sophie-state.ts";
 
 const reply = { reply: "완료된 업무입니다.", todo_ids: ["real-id"], suggestions: [], mode: "local" as const };
 const turns: ConversationTurn[] = [
@@ -21,4 +21,12 @@ assert.deepEqual(readSophieReply({ ...reply, todo_ids: ["a", "a", "b", 5, ""], s
 });
 assert.throws(() => readSophieReply({ reply: "not enough" }));
 assert.throws(() => readSophieReply({ ...reply, mode: "unknown" }));
+const reopened = loadConversation(saveConversation({ turns, context: ["real-id"] }));
+assert.deepEqual(reopened.turns.map((turn) => [turn.id, turn.status]), [[1, "ok"], [2, "error"]], "finished turns survive a restart, the unanswered one does not");
+assert.deepEqual(reopened.context, ["real-id"]);
+assert.deepEqual(conversationHistory(reopened.turns), conversationHistory(turns), "a reopened conversation continues with the same history");
+assert.equal(loadConversation(saveConversation({ turns: Array.from({ length: 60 }, (_, id) => ({ id, message: String(id), status: "ok" as const, response: reply })), context: [] })).turns.length, 50);
+assert.deepEqual(loadConversation(null), { turns: [], context: [] });
+assert.deepEqual(loadConversation("{broken"), { turns: [], context: [] });
+assert.deepEqual(loadConversation(JSON.stringify({ turns: [{ id: 1, message: "x", status: "ok", response: { reply: 1 } }, { id: "2", message: "y", status: "error", error: "e" }], context: [3, "a"] })), { turns: [], context: ["a"] });
 console.log("Sophie conversation history and reply validation passed");
