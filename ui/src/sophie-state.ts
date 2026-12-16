@@ -45,3 +45,26 @@ export function readSophieReply(value: unknown): SophieReply {
     notice: typeof body.notice === "string" ? body.notice : undefined,
   };
 }
+
+export const CONVERSATION_KEY = "mozziConversation";
+export type SavedConversation = { turns: ConversationTurn[]; context: string[] };
+
+/** A question still waiting when the app closes never gets its answer, so only finished turns are kept. */
+export function saveConversation({ turns, context }: SavedConversation) {
+  return JSON.stringify({ turns: turns.filter((turn) => turn.status !== "pending").slice(-50), context });
+}
+
+export function loadConversation(raw: string | null): SavedConversation {
+  let value: unknown;
+  try { value = JSON.parse(raw ?? "null"); } catch { return { turns: [], context: [] }; }
+  const body = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
+  const turns = (Array.isArray(body.turns) ? body.turns : []).flatMap((item): ConversationTurn[] => {
+    const turn = (item && typeof item === "object" ? item : {}) as Record<string, unknown>;
+    if (typeof turn.id !== "number" || typeof turn.message !== "string") return [];
+    if (turn.status === "error" && typeof turn.error === "string") return [{ id: turn.id, message: turn.message, status: "error", error: turn.error }];
+    if (turn.status !== "ok") return [];
+    try { return [{ id: turn.id, message: turn.message, status: "ok", response: readSophieReply(turn.response) }]; } catch { return []; }
+  });
+  const context = Array.isArray(body.context) ? body.context.filter((id): id is string => typeof id === "string" && !!id) : [];
+  return { turns, context };
+}
