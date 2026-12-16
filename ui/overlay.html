@@ -22,13 +22,15 @@
       #bar { position: fixed; display: flex; gap: 6px; padding: 4px; background: #fff; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,.35); cursor: default; }
       #bar button { font: 13px "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; border: 0; border-radius: 6px; padding: 6px 12px; cursor: pointer; background: #eef0f3; color: #222; }
       #bar #ok { background: #2f6fde; color: #fff; font-weight: 600; }
+      #bar #eraser[aria-pressed="true"] { background: #222; color: #fff; }
+      #bar [hidden] { display: none; }
     </style>
   </head>
   <body>
     <canvas></canvas>
     <div id="top"><span id="hint">원하는 모니터에서 끌어서 영역 선택 → 완료</span><button id="abort">✕ 캡처 취소 (Esc)</button></div>
     <div id="size" hidden></div>
-    <div id="bar" hidden><button id="cancel">취소</button><button id="ok">완료 (Enter)</button></div>
+    <div id="bar" hidden><button id="eraser" aria-pressed="false">지우개</button><button id="undo" hidden>되돌리기</button><button id="cancel">취소</button><button id="ok">완료 (Enter)</button></div>
     <script type="module" src="/src/overlay.ts"></script>
   </body>
 </html>

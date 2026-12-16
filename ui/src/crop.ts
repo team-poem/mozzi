@@ -16,3 +16,12 @@ export function cropRect(a: Point, b: Point, scale: number, imgW: number, imgH: 
   const y1 = Math.min(imgH, Math.round(Math.max(a.y, b.y) * scale));
   return x1 > x0 && y1 > y0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
 }
+
+/** Erased boxes moved into the cropped image's coordinates; boxes outside the crop are dropped. */
+export function masksIn(masks: Rect[], crop: Rect): Rect[] {
+  return masks.flatMap((m) => {
+    const x0 = Math.max(m.x, crop.x), y0 = Math.max(m.y, crop.y);
+    const x1 = Math.min(m.x + m.w, crop.x + crop.w), y1 = Math.min(m.y + m.h, crop.y + crop.h);
+    return x1 > x0 && y1 > y0 ? [{ x: x0 - crop.x, y: y0 - crop.y, w: x1 - x0, h: y1 - y0 }] : [];
+  });
+}
