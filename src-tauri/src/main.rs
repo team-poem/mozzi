@@ -223,7 +223,7 @@ fn take_pet_todos(pending: State<PendingPetTodos>) -> Result<Option<Vec<String>>
 
 const AUTOSTART_ARG: &str = "--autostart";
 
-const PET_SIZE: (f64, f64) = (240.0, 200.0);
+const PET_SIZE: (f64, f64) = (300.0, 240.0);
 
 /// Idempotent. The pet sits at the bottom-right of the primary monitor's work area, clear of the taskbar and dock.
 // Async: building a window inside a sync command deadlocks WebView2 on Windows.
