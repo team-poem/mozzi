@@ -1,5 +1,7 @@
 import { API } from "./api";
 import { cropRect, masksIn, type Point, type Rect } from "./crop";
+import { blob } from "./pet-art";
+import { readPet } from "./pet-settings";
 
 type Tauri = {
   core: { invoke<T>(cmd: string): Promise<T> };
@@ -16,6 +18,9 @@ const hint = document.getElementById("hint")!;
 const bar = document.getElementById("bar")!;
 const eraser = document.getElementById("eraser")!;
 const undo = document.getElementById("undo") as HTMLButtonElement;
+const notice = document.getElementById("notice")!;
+const noticeText = document.getElementById("notice-text")!;
+document.getElementById("notice-pet")!.innerHTML = blob("eaty", readPet().looks.eaty);
 
 let done = false;
 const finish = () => {
@@ -64,7 +69,40 @@ const setMasks = (next: Rect[]) => {
   masks = next;
   undo.hidden = !masks.length;
   draw(picked);
+  placeControls();
 };
+const hideControls = () => {
+  bar.hidden = notice.hidden = true;
+};
+
+const GAP = 8;
+/** Bar and notice go under the selection, or the notice above it, so neither hides what may need erasing. */
+function placeControls() {
+  if (!picked) return hideControls();
+  const appearing = notice.hidden;
+  const line = masks.length ? "개인정보를 안담찌!" : "민감한 개인정보 안담찌!";
+  const changed = noticeText.textContent !== line;
+  noticeText.textContent = line;
+  bar.hidden = notice.hidden = false;
+  const s = scale();
+  const top = picked.y / s, right = (picked.x + picked.w) / s, bottom = (picked.y + picked.h) / s;
+  const leftOf = (el: HTMLElement) => Math.max(GAP, Math.min(right, window.innerWidth - GAP) - el.offsetWidth);
+  const barTop = bottom + GAP + bar.offsetHeight + GAP > window.innerHeight ? bottom - bar.offsetHeight - GAP : bottom + GAP;
+  bar.style.left = `${leftOf(bar)}px`;
+  bar.style.top = `${barTop}px`;
+  let x = leftOf(notice), y = barTop + bar.offsetHeight + GAP;
+  if (y + notice.offsetHeight > window.innerHeight) {
+    y = top - notice.offsetHeight - GAP;
+    if (y < 0) {
+      x = Math.max(GAP, leftOf(bar) - notice.offsetWidth - GAP);
+      y = barTop + bar.offsetHeight - notice.offsetHeight;
+    }
+  }
+  notice.style.left = `${x}px`;
+  notice.style.top = `${y}px`;
+  if ((appearing || changed) && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+    noticeText.animate([{ opacity: 0, transform: "scale(.7)" }, { opacity: 1, transform: "none" }], { duration: 320, easing: "cubic-bezier(.34,1.56,.64,1)" });
+}
 canvas.addEventListener("pointerdown", (e) => {
   if (e.button !== 0 || done) return;
   canvas.setPointerCapture(e.pointerId);
@@ -74,7 +112,7 @@ canvas.addEventListener("pointerdown", (e) => {
   masks = [];
   undo.hidden = true;
   setErasing(false);
-  bar.hidden = true;
+  hideControls();
   tauri.event.emit("snip-select", me);
 });
 // One selection across all monitors: starting a drag elsewhere clears this one.
@@ -83,7 +121,8 @@ tauri.event.listen("snip-select", ({ payload }) => {
   start = picked = null;
   masks = [];
   setErasing(false);
-  bar.hidden = size.hidden = true;
+  hideControls();
+  size.hidden = true;
   draw();
 });
 canvas.addEventListener("pointermove", (e) => {
@@ -115,17 +154,14 @@ canvas.addEventListener("pointerup", (e) => {
     size.hidden = true;
     return;
   }
-  bar.hidden = false;
-  const right = Math.max(from.x, end.x), bottom = Math.max(from.y, end.y);
-  bar.style.left = `${Math.max(8, Math.min(right, window.innerWidth - 8) - bar.offsetWidth)}px`;
-  bar.style.top = `${bottom + 52 > window.innerHeight ? bottom - 44 : bottom + 8}px`;
+  placeControls();
 });
 
 async function submit() {
   if (!picked || done) return;
   const r = picked;
   done = true;
-  bar.hidden = true;
+  hideControls();
   const out = new OffscreenCanvas(r.w, r.h);
   const g = out.getContext("2d")!;
   g.drawImage(img, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
